@@ -142,6 +142,14 @@ final class PublicExperienceTest extends TestCase {
 	}
 
 	/** Un artículo no público se omite y uno sin imagen conserva el panel editorial. */
+	/** Los textos editoriales de Nosotros se muestran justificados. */
+	public function test_about_editorial_texts_are_justified(): void {
+		$css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/wp-content/themes/labm/style.css' );
+
+		self::assertMatchesRegularExpression( '/\.labm-about-banner__summary\s*\{[^}]*text-align:\s*justify;/s', $css );
+		self::assertMatchesRegularExpression( '/\.labm-about-purpose__copy\s*\{[^}]*text-align:\s*justify;/s', $css );
+	}
+
 	public function test_about_banner_omits_unpublishable_or_incomplete_article(): void {
 		$post = get_page_by_path( 'banner-nosotros', OBJECT, 'post' );
 		self::assertInstanceOf( WP_Post::class, $post );

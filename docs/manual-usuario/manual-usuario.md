@@ -1,6 +1,6 @@
 # Manual de usuario - Plataforma LABM
 
-Liga Antioqueña de Balonmano · Versión 1.7 · 16 de noviembre de 2026
+Liga Antioqueña de Balonmano · Versión 1.9 · 25 de noviembre de 2026
 
 Esta guía está dirigida a las personas que crean, revisan y publican contenido. La [cartilla visual en PDF](cartilla-manual-usuario-labm.pdf) complementa este documento con una explicación breve por sección.
 
@@ -263,9 +263,9 @@ El encabezado «Aliados Oficiales» es fijo. Para cambiarlo, solicita apoyo al a
 
 ### Clubes
 
-**Qué vas a actualizar:** el nombre, logo opcional y resumen de un club asociado, y el contenido de su página individual. Clubes y Aliados Oficiales son secciones distintas.
+**Qué vas a actualizar:** el nombre, logo opcional, resumen y enlace externo opcional de un club asociado, además del contenido de su página individual. Clubes y Aliados Oficiales son secciones distintas.
 
-**Antes de empezar:** prepara el nombre oficial, una descripción y, si existe, un resumen de una o dos frases y el logo. El logo es opcional: un club publicado sin imagen se muestra como una tarjeta de texto. Si cargas logo, se recomienda PNG transparente de 1000 × 1000 píxeles y hasta 200 KB, con margen alrededor.
+**Antes de empezar:** prepara el nombre oficial, una descripción y, si existe, un resumen de una o dos frases, el logo y la URL de la web externa del club. El logo y la URL son opcionales: un club publicado sin imagen se muestra como una tarjeta de texto y, sin URL, no tendrá enlace en Inicio. Si cargas logo, se recomienda PNG transparente de 1000 × 1000 píxeles y hasta 200 KB, con margen alrededor.
 
 ![Editor real de Clubes: imagen, extracto y Modalidades en la columna derecha](imagenes/clubes-editor.png)
 
@@ -277,17 +277,21 @@ El encabezado «Aliados Oficiales» es fijo. Para cambiarlo, solicita apoyo al a
 4. Si tienes logo, pulsa **Set featured image / Establecer imagen destacada**, selecciona o sube el archivo y confirma. Completa su texto alternativo con el nombre del club. Si no tienes imagen, deja el campo vacío.
 5. Pulsa **Add an excerpt / Añadir un extracto** y escribe el resumen breve. Ejemplo ficticio: «Club Ejemplo promueve el balonmano de piso para jóvenes del municipio». Este es el texto de la tarjeta de Inicio; si lo dejas vacío, se genera desde la descripción.
 6. Abre **Modalidades** y marca Piso o Playa según corresponda al club. Usa las opciones existentes; no crees otra para corregir un nombre.
-7. Guarda como borrador, revisa los datos y pulsa **Publish / Publicar** cuando estén aprobados. Confirma si WordPress lo solicita.
-8. Abre **Inicio > Clubes asociados**. Si aparece el club, comprueba nombre, logo y resumen; pulsa su nombre o logo y revisa la página individual.
+7. En el panel **Enlace del club**, escribe la URL completa de la web externa, comenzando por `https://` o `http://`. Este campo es opcional: si lo dejas vacío, el logo y el nombre no enlazarán a ninguna página desde Inicio.
+8. Guarda como borrador, revisa los datos y pulsa **Publish / Publicar** cuando estén aprobados. Confirma si WordPress lo solicita.
+9. Abre **Inicio > Clubes asociados**. Si aparece el club, comprueba nombre, logo, resumen y enlace. Cuando no haya URL, verifica que el logo y el nombre se muestren sin enlace.
 
 #### Modificar y comprobar
 
 1. Abre **Clubes**, busca el nombre y pulsa **Edit / Editar**.
 2. Cambia los datos necesarios. Si corriges la descripción, revisa también **Extracto**, porque el resumen escrito allí tiene prioridad en Inicio.
-3. Pulsa **Save / Guardar** o **Update / Actualizar**, según tu editor.
-4. Revisa Inicio y la página individual. Si no está en Inicio, usa **View / Ver** desde el listado o el editor para comprobar su página publicada.
+3. En **Enlace del club**, agrega, reemplaza o elimina la URL externa. Si la eliminas, el club dejará de enlazar desde Inicio.
+4. Pulsa **Save / Guardar** o **Update / Actualizar**, según tu editor.
+5. Revisa Inicio y la página individual. Si hay URL, comprueba que el logo o el nombre abran la web externa; si no hay URL, comprueba que no sean enlaces. Si el club no está en Inicio, usa **View / Ver** desde el listado o el editor para comprobar su página publicada.
 
 **Si no aparece en Inicio:** comprueba que esté publicado. Inicio muestra hasta 25 clubes publicados, ordenados por **Orden** de menor a mayor y después por nombre. Los clubes sin imagen sí pueden aparecer: se muestran con una tarjeta de texto. Si necesitas cambiar el orden y no encuentras el control, solicita ayuda al administrador; no cambies fechas ni dupliques el club.
+
+**Si el club enlaza a la página interna de WordPress:** abre el editor del club y revisa **Enlace del club**. Escribe la web externa correcta o deja el campo vacío para que el club no tenga enlace desde Inicio. El slug no sustituye este campo.
 
 Para retirar el club, guárdalo como borrador y comprueba el resultado público; consulta la sección 12. El encabezado «Clubes asociados» requiere apoyo del administrador para cambiarse.
 
@@ -298,6 +302,8 @@ Para retirar el club, guárdalo como borrador y comprueba el resultado público;
 **Qué vas a actualizar:** la presentación de Nosotros, Misión y Visión. Estos textos se cambian en **Posts / Entradas**. Editar **Pages / Páginas > Nosotros** no cambia estos bloques.
 
 **Antes de empezar:** ten el texto institucional aprobado. Para cambiar la foto principal, prepara una imagen horizontal de 1600 × 900 píxeles, JPG/WebP y hasta 500 KB como recomendación. Se recorta según la pantalla: deja el motivo principal centrado. Consulta el límite real en Medios.
+
+En la vista pública, el texto de **Somos la Liga**, Misión y Visión se presenta con alineación justificada. Esta presentación es automática y no requiere configurar un campo adicional.
 
 ![Listado real de Entradas con presentación, Misión y Visión](imagenes/entradas-listado.png)
 
@@ -463,6 +469,6 @@ Si se realizan ediciones de contenido en el entorno local y se deben compartir o
 
 ### Fuentes de esta versión
 
-La versión 1.7 incorpora la activación y selección manual del Evento Destacado desde LABM → Actualidad, además de la administración del bloque institucional de Actualidad, Organigrama, enlaces de Aliados Oficiales, clubes sin imagen y aliados institucionales del footer. Las capturas históricas pueden mostrar nombres o controles anteriores.
+La versión 1.9 incorpora la alineación justificada de los textos públicos de Somos la Liga, Misión y Visión. También conserva el enlace externo opcional de Clubes, documenta que los clubes sin URL no enlazan desde Inicio, la activación y selección manual del Evento Destacado desde LABM → Actualidad, la administración del bloque institucional de Actualidad, Organigrama, enlaces de Aliados Oficiales, clubes sin imagen y aliados institucionales del footer. Las capturas históricas pueden mostrar nombres o controles anteriores.
 
 Las instrucciones se contrastaron con las pantallas reales capturadas y con el registro de contenido de `labm-core`, el panel administrativo de Documentos y los renderizadores del tema `labm`. Las capturas se realizaron abriendo contenido existente sin publicar ni editar sus textos o archivos. Los cambios futuros de interfaz deben reflejarse en nuevas versiones del manual y sus imágenes.

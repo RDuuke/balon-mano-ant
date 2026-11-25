@@ -518,6 +518,47 @@ final class HomePresentationTest extends TestCase {
 		}
 	}
 
+	/** El home solo enlaza un club cuando tiene URL externa asignada. */
+	public function test_home_club_links_only_when_external_url_is_assigned(): void {
+		$created = array();
+		$restrict_club_query = static function ( $query ) use ( &$created ) {
+			if ( $query instanceof WP_Query && 'labm_club' === $query->get( 'post_type' ) ) {
+				$query->set( 'post__in', $created );
+			}
+		};
+
+		try {
+			$created[] = wp_insert_post(
+				array(
+					'post_type'   => 'labm_club',
+					'post_status' => 'publish',
+					'post_title'  => 'Club con enlace',
+				)
+			);
+			$created[] = wp_insert_post(
+				array(
+					'post_type'   => 'labm_club',
+					'post_status' => 'publish',
+					'post_title'  => 'Club sin enlace',
+				)
+			);
+			update_post_meta( $created[0], 'labm_club_url', 'https://example.org/club' );
+
+			add_action( 'pre_get_posts', $restrict_club_query );
+			$html = labm_theme_render_home_clubs();
+
+			self::assertStringContainsString( 'href="https://example.org/club"', $html );
+			self::assertMatchesRegularExpression( '/<h3><a href="https:\/\/example\.org\/club">Club con enlace<\/a><\/h3>/', $html );
+			self::assertMatchesRegularExpression( '/<h3>Club sin enlace<\/h3>/', $html );
+			self::assertStringNotContainsString( 'href="' . get_permalink( $created[1] ) . '"', $html );
+		} finally {
+			remove_action( 'pre_get_posts', $restrict_club_query );
+			foreach ( $created as $post_id ) {
+				wp_delete_post( $post_id, true );
+			}
+		}
+	}
+
 	/** Los renderizadores omiten tipos ausentes de forma segura. */
 	public function test_renderizadores_de_portada_tienen_fallback_y_salida_segura(): void {
 		foreach ( array( 'labm_theme_render_home_slider', 'labm_theme_render_home_clubs', 'labm_theme_render_home_event', 'labm_theme_render_home_news', 'labm_theme_render_home_allies' ) as $function ) {

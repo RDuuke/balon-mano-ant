@@ -221,6 +221,10 @@ final class DomainModelTest extends TestCase {
 		foreach ( $fields as $post_type => $meta_key ) {
 			self::assertTrue( registered_meta_key_exists( 'post', $meta_key, $post_type ), $meta_key );
 		}
+		self::assertTrue( registered_meta_key_exists( 'post', 'labm_club_url', 'labm_club' ) );
+		self::assertSame( 'https://example.org/club', labm_core_sanitize_club_url( 'https://example.org/club' ) );
+		self::assertSame( '', labm_core_sanitize_club_url( '/club/externo/' ) );
+		self::assertSame( '', labm_core_sanitize_club_url( 'javascript:alert(1)' ) );
 		self::assertFalse( registered_meta_key_exists( 'post', 'labm_ciudad', 'labm_club' ) );
 		self::assertFalse( post_type_supports( 'labm_club', 'custom-fields' ) );
 		self::assertTrue( labm_core_validate_iso_date( '2026-02-28' ) );

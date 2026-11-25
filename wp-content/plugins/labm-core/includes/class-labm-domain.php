@@ -265,11 +265,32 @@ function labm_core_auth_post_meta( $allowed, $meta_key, $post_id ) { // phpcs:ig
 	return current_user_can( 'edit_post', $post_id );
 }
 
+/**
+ * Sanea la URL externa opcional de un club.
+ *
+ * @param string $value URL propuesta.
+ * @return string
+ */
+function labm_core_sanitize_club_url( $value ) {
+	$url = esc_url_raw( trim( (string) $value ), array( 'http', 'https' ) );
+	if ( '' === $url ) {
+		return '';
+	}
+
+	$parts = wp_parse_url( $url );
+	if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+		return '';
+	}
+
+	return $url;
+}
+
 /** Registra metadatos editables por REST. */
 function labm_core_register_meta() {
 	$fields = array(
 		'labm_actualidad' => array( 'labm_fecha_evento' => 'labm_core_sanitize_iso_date' ),
 		'labm_seleccion'  => array( 'labm_modalidad_detalle' => 'sanitize_text_field' ),
+		'labm_club'       => array( 'labm_club_url' => 'labm_core_sanitize_club_url' ),
 		'labm_documento'  => array(),
 		'labm_org_item' => array(),
 	);
@@ -327,6 +348,58 @@ function labm_core_register_meta() {
 	);
 }
 add_action( 'init', 'labm_core_register_meta', 6 );
+
+/** Registra el campo de URL externa en el editor de Clubes. */
+function labm_core_register_club_url_meta_box() {
+	add_meta_box(
+		'labm-club-url',
+		__( 'Enlace del club', 'labm-core' ),
+		'labm_core_render_club_url_meta_box',
+		'labm_club',
+		'side',
+		'high'
+	);
+}
+add_action( 'add_meta_boxes_labm_club', 'labm_core_register_club_url_meta_box' );
+
+/** Renderiza el campo opcional de URL externa de un club. */
+function labm_core_render_club_url_meta_box( $post ) {
+	$url = (string) get_post_meta( $post->ID, 'labm_club_url', true );
+	wp_nonce_field( 'labm_save_club_url', '_labm_club_url_nonce' );
+	?>
+	<p>
+		<label for="labm-club-url-field"><strong><?php esc_html_e( 'URL externa', 'labm-core' ); ?></strong></label>
+		<input class="widefat" type="url" id="labm-club-url-field" name="labm_club_url" value="<?php echo esc_attr( $url ); ?>" placeholder="https://ejemplo.org/" aria-describedby="labm-club-url-help">
+	</p>
+	<p id="labm-club-url-help" class="description"><?php esc_html_e( 'Opcional. Si lo dejas vacío, el logo y el nombre no enlazarán a ninguna página desde el Inicio.', 'labm-core' ); ?></p>
+	<?php
+}
+
+/** Guarda la URL externa opcional de un club desde el editor. */
+function labm_core_save_club_url( $post_id, $post ) {
+	if ( ! $post instanceof WP_Post || 'labm_club' !== $post->post_type ) {
+		return;
+	}
+	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		return;
+	}
+	if ( wp_is_post_revision( $post_id ) || ! isset( $_POST['_labm_club_url_nonce'] ) ) {
+		return;
+	}
+	$nonce = sanitize_text_field( wp_unslash( $_POST['_labm_club_url_nonce'] ) );
+	if ( ! wp_verify_nonce( $nonce, 'labm_save_club_url' ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+
+	$raw_url = isset( $_POST['labm_club_url'] ) && is_string( $_POST['labm_club_url'] ) ? wp_unslash( $_POST['labm_club_url'] ) : '';
+	$url     = labm_core_sanitize_club_url( $raw_url );
+	if ( '' === $url ) {
+		delete_post_meta( $post_id, 'labm_club_url' );
+		return;
+	}
+	update_post_meta( $post_id, 'labm_club_url', $url );
+}
+add_action( 'save_post_labm_club', 'labm_core_save_club_url', 10, 2 );
 
 /**
  * Impide que usuarios sin gobierno alteren el vocabulario de documentos.

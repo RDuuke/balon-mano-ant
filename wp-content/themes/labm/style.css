@@ -34,7 +34,7 @@ body { margin: 0; overflow-x: clip; overflow-wrap: anywhere; color: var(--labm-b
 .labm-about-banner__content { display: grid; align-content: center; justify-items: start; min-width: 0; padding: clamp(3rem, 8vw, 7rem) max(var(--labm-gutter), calc((100vw - var(--labm-content-max)) / 2)); }
 .labm-about-banner__eyebrow { margin: 0 0 1.75rem; color: var(--labm-green); font-size: .72rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .labm-about-banner h1 { max-width: 13ch; margin: 0; font-size: clamp(2.75rem, 5vw, 4.25rem); font-weight: 900; letter-spacing: -.035em; line-height: .92; text-transform: uppercase; }
-.labm-about-banner__summary { max-width: 34rem; margin: 1.75rem 0 0; color: rgb(255 255 255 / 76%); font-size: clamp(.95rem, 1.35vw, 1.15rem); line-height: 1.55; }
+.labm-about-banner__summary { max-width: 34rem; margin: 1.75rem 0 0; color: rgb(255 255 255 / 76%); font-size: clamp(.95rem, 1.35vw, 1.15rem); line-height: 1.55; text-align: justify; }
 .labm-about-banner__media { position: relative; min-width: 0; min-height: 24rem; overflow: hidden; line-height: 0; }
 .labm-about-banner__media img { display: block; position: absolute; inset: 0; width: 100%; height: 100% !important; object-fit: cover; object-position: center; }
 .labm-about-banner--without-media .labm-about-banner__content { width: min(100%, var(--labm-content-max)); margin-inline: auto; }
@@ -123,7 +123,7 @@ body { margin: 0; overflow-x: clip; overflow-wrap: anywhere; color: var(--labm-b
 .labm-about-purpose__number { margin: 0 0 clamp(2.25rem, 5vw, 3.75rem); color: var(--labm-green-dark); font-size: clamp(2.75rem, 4vw, 3rem); font-weight: 900; letter-spacing: -.06em; line-height: .8; }
 .labm-about-purpose__item--dark .labm-about-purpose__number { color: var(--labm-green); }
 .labm-about-purpose h2 { margin: 0; overflow-wrap: anywhere; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 900; letter-spacing: -.04em; line-height: .92; text-transform: uppercase; }
-.labm-about-purpose__copy { max-width: 30rem; margin: clamp(1rem, 2vw, 1.5rem) 0 0; font-size: clamp(.875rem, 1.1vw, 1rem); line-height: 1.55; }
+.labm-about-purpose__copy { max-width: 30rem; margin: clamp(1rem, 2vw, 1.5rem) 0 0; font-size: clamp(.875rem, 1.1vw, 1rem); line-height: 1.55; text-align: justify; }
 .labm-about-purpose__item--dark .labm-about-purpose__copy { color: rgb(255 255 255 / 76%); }
 .labm-about-organization { width: min(calc(100% - (2 * var(--labm-gutter))), var(--labm-content-max)); max-width: var(--labm-content-max) !important; margin: clamp(2.5rem, 6vw, 5rem) auto !important; padding: clamp(2rem, 5vw, 4rem); overflow: hidden; background: var(--labm-neutral); }
 .labm-about-organization__header { margin-bottom: clamp(2rem, 5vw, 3.5rem); }

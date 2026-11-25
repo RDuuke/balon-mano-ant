@@ -521,12 +521,25 @@ function labm_theme_render_home_cards( $post_type, $limit, $section, $heading ) 
 				'alt'     => get_the_title( $post ),
 			)
 		) : '';
+		$card_url  = 'clubes' === $section
+			? esc_url( get_post_meta( $post->ID, 'labm_club_url', true ) )
+			: esc_url( get_permalink( $post ) );
 		?>
 		<article class="labm-card<?php echo 'clubes' === $section ? ' labm-card--club' . ( '' === $thumbnail ? ' labm-card--club-no-logo' : '' ) : ''; ?>">
 			<?php if ( '' !== $thumbnail ) : ?>
-				<a class="labm-card__logo-link" href="<?php echo esc_url( get_permalink( $post ) ); ?>" aria-label="<?php echo esc_attr( get_the_title( $post ) ); ?>"><?php echo $thumbnail; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress genera el marcado. ?></a>
+				<?php if ( '' !== $card_url ) : ?>
+					<a class="labm-card__logo-link" href="<?php echo esc_url( $card_url ); ?>" aria-label="<?php echo esc_attr( get_the_title( $post ) ); ?>"><?php echo $thumbnail; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress genera el marcado. ?></a>
+				<?php else : ?>
+					<?php echo $thumbnail; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress genera el marcado. ?>
+				<?php endif; ?>
 			<?php endif; ?>
-			<h3><a href="<?php echo esc_url( get_permalink( $post ) ); ?>"><?php echo esc_html( get_the_title( $post ) ); ?></a></h3>
+			<h3>
+				<?php if ( '' !== $card_url ) : ?>
+					<a href="<?php echo esc_url( $card_url ); ?>"><?php echo esc_html( get_the_title( $post ) ); ?></a>
+				<?php else : ?>
+					<?php echo esc_html( get_the_title( $post ) ); ?>
+				<?php endif; ?>
+			</h3>
 			<?php if ( '' !== trim( wp_strip_all_tags( $post->post_excerpt ? $post->post_excerpt : $post->post_content ) ) ) : ?>
 				<p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $post->post_excerpt ? $post->post_excerpt : $post->post_content ), 24 ) ); ?></p>
 			<?php endif; ?>
