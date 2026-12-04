@@ -52,7 +52,7 @@ final class DomainModelTest extends TestCase {
 		$route = '/wp/v2/labm_seleccion/' . $id;
 		$response = $this->selection_request( 'GET', $route );
 		self::assertSame( 200, $response->get_status() );
-		foreach ( array( 'labm_modalidad', 'labm_categoria' ) as $taxonomy ) {
+		foreach ( array( 'labm_modalidad' ) as $taxonomy ) {
 			self::assertSame( array(), $response->get_data()[ $taxonomy ] );
 			$term = $this->selection_request( 'POST', '/wp/v2/' . $taxonomy, array( 'name' => 'Clasificación temporal ' . wp_generate_uuid4() ) );
 			self::assertSame( 201, $term->get_status() );
@@ -78,7 +78,7 @@ final class DomainModelTest extends TestCase {
 		self::assertStringContainsString( 'Contenido editorial', $data['content']['rendered'] );
 		self::assertStringContainsString( 'Extracto editorial', $data['excerpt']['rendered'] );
 		self::assertSame( $media_id, $data['featured_media'] );
-		foreach ( array( 'labm_modalidad', 'labm_categoria' ) as $taxonomy ) {
+		foreach ( array( 'labm_modalidad' ) as $taxonomy ) {
 			$before = wp_count_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => false ) );
 			$denied = $this->selection_request( 'POST', '/wp/v2/' . $taxonomy, array( 'name' => 'No autorizado' ) );
 			self::assertGreaterThanOrEqual( 400, $denied->get_status() );
@@ -210,7 +210,39 @@ final class DomainModelTest extends TestCase {
 		self::assertTrue( $modalidad->show_in_rest );
 		self::assertTrue( $categoria->show_in_rest );
 		self::assertContains( 'labm_seleccion', $modalidad->object_type );
+		self::assertNotContains( 'labm_club', $modalidad->object_type );
+		self::assertNotContains( 'labm_seleccion', $categoria->object_type );
 		self::assertContains( 'labm_actualidad', $categoria->object_type );
+	}
+
+	public function test_club_logo_normalizer_creates_square_variant(): void {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$club_id = wp_insert_post( array( 'post_type' => 'labm_club', 'post_status' => 'publish', 'post_title' => 'Club logo temporal' ), true );
+		self::assertIsInt( $club_id );
+		$this->selection_posts[] = $club_id;
+		$upload = wp_upload_dir();
+		$file   = trailingslashit( $upload['path'] ) . 'club-logo-test-' . wp_generate_uuid4() . '.png';
+		$image  = imagecreatetruecolor( 160, 80 );
+		$white  = imagecolorallocate( $image, 255, 255, 255 );
+		$blue   = imagecolorallocate( $image, 0, 80, 160 );
+		imagefill( $image, 0, 0, $white );
+		imagefilledrectangle( $image, 20, 10, 140, 70, $blue );
+		self::assertTrue( imagepng( $image, $file ) );
+		imagedestroy( $image );
+		$attachment_id = wp_insert_attachment( array( 'post_mime_type' => 'image/png', 'post_title' => 'Club logo temporal', 'post_status' => 'inherit' ), $file, $club_id, true );
+		self::assertIsInt( $attachment_id );
+		$this->selection_posts[] = $attachment_id;
+		update_attached_file( $attachment_id, $file );
+		wp_update_attachment_metadata( $attachment_id, wp_generate_attachment_metadata( $attachment_id, $file ) );
+		set_post_thumbnail( $club_id, $attachment_id );
+		$variant_id = absint( get_post_meta( $club_id, LABM_CORE_CLUB_LOGO_VARIANT_META, true ) );
+		self::assertGreaterThan( 0, $variant_id );
+		$variant_meta = wp_get_attachment_metadata( $variant_id );
+		self::assertSame( LABM_CORE_CLUB_LOGO_SIZE, $variant_meta['width'] );
+		self::assertSame( LABM_CORE_CLUB_LOGO_SIZE, $variant_meta['height'] );
+		wp_delete_attachment( $variant_id, true );
+		delete_post_meta( $club_id, LABM_CORE_CLUB_LOGO_VARIANT_META );
+		delete_post_meta( $club_id, LABM_CORE_CLUB_LOGO_SOURCE_META );
 	}
 
 	public function test_metadata_is_registered_and_sanitized(): void {

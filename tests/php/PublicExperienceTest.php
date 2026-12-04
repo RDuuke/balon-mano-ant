@@ -723,10 +723,15 @@ final class PublicExperienceTest extends TestCase {
 
 	/** Las filas muestran contenido editorial seguro, metadatos existentes, placeholder y enlace a la publicacion. */
 	public function test_selection_rows_render_editorial_content_with_publication_link(): void {
-		$term     = get_term_by( 'name', 'Piso', 'labm_modalidad' );
-		$category = get_term_by( 'name', 'Noticias', 'labm_categoria' );
+		$term         = get_term_by( 'name', 'Piso', 'labm_modalidad' );
+		$created_term = false;
+		if ( ! $term instanceof WP_Term ) {
+			$created = wp_insert_term( 'Piso', 'labm_modalidad' );
+			self::assertIsArray( $created );
+			$term         = get_term( $created['term_id'], 'labm_modalidad' );
+			$created_term = true;
+		}
 		self::assertNotFalse( $term );
-		self::assertNotFalse( $category );
 		$post_id = wp_insert_post(
 			array(
 				'post_type'    => 'labm_seleccion',
@@ -739,7 +744,6 @@ final class PublicExperienceTest extends TestCase {
 
 		try {
 			wp_set_object_terms( $post_id, (int) $term->term_id, 'labm_modalidad' );
-			wp_set_object_terms( $post_id, (int) $category->term_id, 'labm_categoria' );
 			update_post_meta( $post_id, 'labm_modalidad_detalle', 'Categoria adulta' );
 			$html = labm_theme_render_listing( 'labm_seleccion', array( 'modalidad' => 'Piso' ) );
 			preg_match( '/<article[^>]*data-labm-seleccion-row[^>]*>[\\s\\S]*?<\\/article>/', $html, $matches );
@@ -747,11 +751,14 @@ final class PublicExperienceTest extends TestCase {
 			self::assertStringContainsString( 'Seleccion editorial TDD', $matches[0] );
 			self::assertStringContainsString( 'Resumen editorial editable de la seleccion.', $matches[0] );
 			self::assertStringContainsString( 'Categoria adulta', $matches[0] );
-			self::assertStringContainsString( 'Noticias', $matches[0] );
+			self::assertStringNotContainsString( 'Noticias', $matches[0] );
 			self::assertStringContainsString( 'labm-selecciones__placeholder', $matches[0] );
 			self::assertStringContainsString( 'labm-selecciones__publication-link', $matches[0] );
 		} finally {
 			wp_delete_post( $post_id, true );
+			if ( $created_term && $term instanceof WP_Term ) {
+				wp_delete_term( $term->term_id, 'labm_modalidad' );
+			}
 		}
 	}
 
@@ -852,6 +859,38 @@ final class PublicExperienceTest extends TestCase {
 			$_SERVER['REQUEST_URI'] = $original_uri;
 			foreach ( $post_ids as $post_id ) {
 				wp_delete_post( $post_id, true );
+			}
+		}
+	}
+
+	/** El retorno del detalle conserva la modalidad unica del articulo. */
+	public function test_selection_detail_back_link_preserves_modality(): void {
+		$original_query = $GLOBALS['wp_query'];
+		$post_id        = wp_insert_post(
+			array(
+				'post_type'   => 'labm_seleccion',
+				'post_status' => 'publish',
+				'post_title'  => 'Selection detail back link TDD',
+			)
+		);
+		$term = get_term_by( 'name', 'Mayores Femenina', 'labm_modalidad' );
+		$created_term = false;
+		if ( ! $term instanceof WP_Term ) {
+			$created = wp_insert_term( 'Mayores Femenina', 'labm_modalidad' );
+			self::assertIsArray( $created );
+			$term         = get_term( $created['term_id'], 'labm_modalidad' );
+			$created_term = true;
+		}
+		try {
+			wp_set_object_terms( $post_id, (int) $term->term_id, 'labm_modalidad' );
+			$GLOBALS['wp_query'] = new WP_Query( array( 'p' => $post_id, 'post_type' => 'labm_seleccion' ) );
+			$html = labm_theme_render_selection_detail();
+			self::assertStringContainsString( 'modalidad=Mayores%20Femenina', $html );
+		} finally {
+			$GLOBALS['wp_query'] = $original_query;
+			wp_delete_post( $post_id, true );
+			if ( $created_term && $term instanceof WP_Term ) {
+				wp_delete_term( $term->term_id, 'labm_modalidad' );
 			}
 		}
 	}

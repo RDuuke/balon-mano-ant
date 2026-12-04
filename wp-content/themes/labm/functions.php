@@ -512,15 +512,30 @@ function labm_theme_render_home_cards( $post_type, $limit, $section, $heading ) 
 	<section class="labm-home-section labm-home-<?php echo esc_attr( $section ); ?>" data-labm-section="<?php echo esc_attr( $section ); ?>"><h2><?php echo esc_html( $heading ); ?></h2><div class="labm-card-grid">
 	<?php
 	foreach ( $posts as $post ) :
-		$thumbnail = 'clubes' === $section ? get_the_post_thumbnail(
-			$post,
-			'medium',
-			array(
-				'class'   => 'labm-card__logo',
-				'loading' => 'lazy',
-				'alt'     => get_the_title( $post ),
-			)
-		) : '';
+		$club_logo_id = 'clubes' === $section ? absint( get_post_meta( $post->ID, '_labm_club_logo_variant_id', true ) ) : 0;
+		$thumbnail   = '';
+		if ( 'clubes' === $section && $club_logo_id && wp_attachment_is_image( $club_logo_id ) ) {
+			$thumbnail = wp_get_attachment_image(
+				$club_logo_id,
+				'medium',
+				false,
+				array(
+					'class'   => 'labm-card__logo',
+					'loading' => 'lazy',
+					'alt'     => get_the_title( $post ),
+				)
+			);
+		} elseif ( 'clubes' === $section ) {
+			$thumbnail = get_the_post_thumbnail(
+				$post,
+				'medium',
+				array(
+					'class'   => 'labm-card__logo',
+					'loading' => 'lazy',
+					'alt'     => get_the_title( $post ),
+				)
+			);
+		}
 		$card_url  = 'clubes' === $section
 			? esc_url( get_post_meta( $post->ID, 'labm_club_url', true ) )
 			: esc_url( get_permalink( $post ) );
@@ -530,7 +545,7 @@ function labm_theme_render_home_cards( $post_type, $limit, $section, $heading ) 
 				<?php if ( '' !== $card_url ) : ?>
 					<a class="labm-card__logo-link" href="<?php echo esc_url( $card_url ); ?>" aria-label="<?php echo esc_attr( get_the_title( $post ) ); ?>"><?php echo $thumbnail; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress genera el marcado. ?></a>
 				<?php else : ?>
-					<?php echo $thumbnail; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress genera el marcado. ?>
+					<div class="labm-card__logo-link"><?php echo $thumbnail; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress genera el marcado. ?></div>
 				<?php endif; ?>
 			<?php endif; ?>
 			<h3>
@@ -1380,12 +1395,14 @@ function labm_theme_render_selection_detail() {
 	}
 
 	$modalities = get_the_terms( $post->ID, 'labm_modalidad' );
-	$categories = get_the_terms( $post->ID, 'labm_categoria' );
 	$modality_names = is_array( $modalities ) ? wp_list_pluck( $modalities, 'name' ) : array();
-	$category_names = is_array( $categories ) ? wp_list_pluck( $categories, 'name' ) : array();
 	$detail = trim( (string) get_post_meta( $post->ID, 'labm_modalidad_detalle', true ) );
 	$summary = has_excerpt( $post ) ? trim( wp_strip_all_tags( get_the_excerpt( $post ) ) ) : labm_theme_selection_summary( $post );
 	$published = get_the_date( get_option( 'date_format' ), $post );
+	$back_url  = get_post_type_archive_link( 'labm_seleccion' );
+	if ( 1 === count( $modality_names ) ) {
+		$back_url = add_query_arg( 'modalidad', $modality_names[0], $back_url );
+	}
 
 	ob_start();
 	?>
@@ -1404,16 +1421,13 @@ function labm_theme_render_selection_detail() {
 		<div class="labm-seleccion-detalle__layout">
 			<div class="labm-seleccion-detalle__main">
 				<div class="labm-seleccion-detalle__content"><?php echo apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- contenido procesado por filtros estándar de WordPress. ?></div>
-				<a class="labm-seleccion-detalle__back" href="<?php echo esc_url( get_post_type_archive_link( 'labm_seleccion' ) ); ?>"><?php esc_html_e( '← Volver a Selecciones', 'labm' ); ?></a>
+				<a class="labm-seleccion-detalle__back" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( '← Volver a Selecciones', 'labm' ); ?></a>
 			</div>
 			<aside class="labm-seleccion-detalle__aside" aria-labelledby="labm-seleccion-info-title">
 				<h2 id="labm-seleccion-info-title"><?php esc_html_e( 'Información de la participación', 'labm' ); ?></h2>
 				<dl>
 					<?php if ( ! empty( $modality_names ) ) : ?>
 						<div><dt><?php esc_html_e( 'Modalidad', 'labm' ); ?></dt><dd><?php echo esc_html( implode( ', ', $modality_names ) ); ?></dd></div>
-					<?php endif; ?>
-					<?php if ( ! empty( $category_names ) ) : ?>
-						<div><dt><?php esc_html_e( 'Categoría', 'labm' ); ?></dt><dd><?php echo esc_html( implode( ', ', $category_names ) ); ?></dd></div>
 					<?php endif; ?>
 					<?php if ( '' !== $detail ) : ?>
 						<div><dt><?php esc_html_e( 'Participación', 'labm' ); ?></dt><dd><?php echo esc_html( $detail ); ?></dd></div>
@@ -1477,24 +1491,16 @@ function labm_theme_render_selection_listing( $filters = array() ) {
 			<div class="labm-selecciones__rows">
 				<?php foreach ( $query->posts as $post ) : ?>
 					<?php
-					$selection_categories = get_the_terms( $post->ID, 'labm_categoria' );
-					$selection_category   = is_array( $selection_categories ) && ! empty( $selection_categories ) ? (string) $selection_categories[0]->name : __( 'Evento', 'labm' );
-					$selection_category   = 'Eventos' === $selection_category ? __( 'Evento', 'labm' ) : $selection_category;
-					$selection_permalink  = get_permalink( $post );
+					$selection_permalink = get_permalink( $post );
 					?>
 					<article class="labm-selecciones__row" data-labm-seleccion-row data-labm-seleccion-id="<?php echo esc_attr( (string) $post->ID ); ?>">
 						<div class="labm-selecciones__media"><?php echo labm_theme_selection_media( $post ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML generado por WordPress o helper seguro. ?></div>
 						<div class="labm-selecciones__content">
-							<?php /* translators: 1: selection modality name, 2: event category. */ ?>
-							<p class="labm-selecciones__eyebrow"><?php echo esc_html( sprintf( __( 'Balonmano %1$s · %2$s', 'labm' ), $state['modalidad'], $selection_category ) ); ?></p>
+							<p class="labm-selecciones__eyebrow"><?php echo esc_html( sprintf( __( 'Balonmano %s', 'labm' ), $state['modalidad'] ) ); ?></p>
 							<h3><?php echo esc_html( labm_theme_selection_title( $post ) ); ?></h3>
 							<?php $summary = labm_theme_selection_summary( $post ); ?>
 							<?php if ( '' !== $summary ) : ?>
 								<p><?php echo esc_html( $summary ); ?></p>
-							<?php endif; ?>
-							<?php $categories = get_the_terms( $post->ID, 'labm_categoria' ); ?>
-							<?php if ( is_array( $categories ) && ! empty( $categories ) ) : ?>
-								<p class="labm-selecciones__meta labm-selecciones__category-meta"><?php echo esc_html( implode( ', ', wp_list_pluck( $categories, 'name' ) ) ); ?></p>
 							<?php endif; ?>
 							<?php $detail = trim( (string) get_post_meta( $post->ID, 'labm_modalidad_detalle', true ) ); ?>
 							<?php if ( '' !== $detail ) : ?>

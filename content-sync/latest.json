@@ -1,9 +1,9 @@
 {
     "schemaVersion":  1,
-    "version":  "20261117T003834491Z-User-DESKTOP-UOCJQQ8",
-    "baseVersion":  "20261116T215351325Z-User-DESKTOP-UOCJQQ8",
+    "version":  "20261204T173509874Z-User-DESKTOP-UOCJQQ8",
+    "baseVersion":  "20261117T003834491Z-User-DESKTOP-UOCJQQ8",
     "package":  "canonical.zip",
-    "sha256":  "3462c4804cb6ca8b60c9cb57896534f16ae563f1a9c945aa606736f678b7f6cc",
-    "publishedAtUtc":  "2026-11-17T00:39:32.6097913Z",
+    "sha256":  "3e07446028d3cbe85dd68c00ec246e5823fe54e38ae26de856d5757e6dd97c88",
+    "publishedAtUtc":  "2026-12-04T17:36:06.5158188Z",
     "publishedBy":  "User@DESKTOP-UOCJQQ8"
 }

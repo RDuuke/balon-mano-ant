@@ -15,6 +15,14 @@ const LABM_CORE_CAPABILITIES_VERSION = '8';
 const LABM_CORE_DOCUMENT_TYPES_VERSION = '1';
 /** Version de las rutas publicas del dominio. */
 const LABM_CORE_REWRITE_VERSION = '1';
+/** Tamano del lienzo cuadrado de los logos de clubes. */
+const LABM_CORE_CLUB_LOGO_SIZE = 1000;
+/** Margen interno del lienzo normalizado de los logos de clubes. */
+const LABM_CORE_CLUB_LOGO_PADDING = 100;
+/** Meta interna que guarda la fuente del logo normalizado. */
+const LABM_CORE_CLUB_LOGO_SOURCE_META = '_labm_club_logo_source_id';
+/** Meta interna que guarda el adjunto del logo normalizado. */
+const LABM_CORE_CLUB_LOGO_VARIANT_META = '_labm_club_logo_variant_id';
 
 /** Carga traducciones del plugin. */
 function labm_core_load_textdomain() {
@@ -76,7 +84,7 @@ function labm_core_register_content_types() {
 
 	register_taxonomy(
 		'labm_modalidad',
-		array( 'labm_seleccion', 'labm_club' ),
+		array( 'labm_seleccion' ),
 		array(
 			'labels'       => array(
 				'name'          => __( 'Modalidades', 'labm-core' ),
@@ -90,7 +98,7 @@ function labm_core_register_content_types() {
 
 	register_taxonomy(
 		'labm_categoria',
-		array( 'labm_actualidad', 'labm_seleccion' ),
+		array( 'labm_actualidad' ),
 		array(
 			'labels'       => array(
 				'name'          => __( 'Categorías', 'labm-core' ),
@@ -400,6 +408,298 @@ function labm_core_save_club_url( $post_id, $post ) {
 	update_post_meta( $post_id, 'labm_club_url', $url );
 }
 add_action( 'save_post_labm_club', 'labm_core_save_club_url', 10, 2 );
+
+/**
+ * Devuelve los componentes de color de un pixel GD.
+ *
+ * @param GdImage $image Imagen GD.
+ * @param int      $x Coordenada horizontal.
+ * @param int      $y Coordenada vertical.
+ * @return array
+ */
+function labm_core_club_logo_pixel( $image, $x, $y ) {
+	$index = imagecolorat( $image, $x, $y );
+	$color = imagecolorsforindex( $image, $index );
+	return array(
+		'red'   => (int) $color['red'],
+		'green' => (int) $color['green'],
+		'blue'  => (int) $color['blue'],
+		'alpha' => (int) $color['alpha'],
+	);
+}
+
+/**
+ * Comprueba si dos colores estan suficientemente proximos.
+ *
+ * @param array $left Color izquierdo.
+ * @param array $right Color derecho.
+ * @param int   $tolerance Tolerancia por componente.
+ * @return bool
+ */
+function labm_core_club_logo_colors_match( $left, $right, $tolerance = 18 ) {
+	return abs( $left['red'] - $right['red'] ) <= $tolerance
+		&& abs( $left['green'] - $right['green'] ) <= $tolerance
+		&& abs( $left['blue'] - $right['blue'] ) <= $tolerance
+		&& abs( $left['alpha'] - $right['alpha'] ) <= $tolerance;
+}
+
+/**
+ * Devuelve el cuadro que contiene el contenido no perteneciente al fondo.
+ *
+ * @param GdImage $image Imagen GD.
+ * @param int      $width Ancho de la imagen.
+ * @param int      $height Alto de la imagen.
+ * @return array
+ */
+function labm_core_club_logo_content_bounds( $image, $width, $height ) {
+	$corners = array(
+		labm_core_club_logo_pixel( $image, 0, 0 ),
+		labm_core_club_logo_pixel( $image, $width - 1, 0 ),
+		labm_core_club_logo_pixel( $image, 0, $height - 1 ),
+		labm_core_club_logo_pixel( $image, $width - 1, $height - 1 ),
+	);
+	$transparent_background = true;
+	foreach ( $corners as $corner ) {
+		if ( $corner['alpha'] < 120 ) {
+			$transparent_background = false;
+			break;
+		}
+	}
+	$background = $corners[0];
+	$solid_background = ! $transparent_background;
+	if ( $solid_background ) {
+		foreach ( $corners as $corner ) {
+			if ( ! labm_core_club_logo_colors_match( $background, $corner ) ) {
+				$solid_background = false;
+				break;
+			}
+		}
+	}
+	if ( ! $transparent_background && ! $solid_background ) {
+		return array( 0, 0, $width, $height, false );
+	}
+
+	$step  = max( 1, (int) ceil( max( $width, $height ) / 1200 ) );
+	$left  = $width;
+	$top   = $height;
+	$right = -1;
+	$bottom = -1;
+	for ( $y = 0; $y < $height; $y += $step ) {
+		for ( $x = 0; $x < $width; $x += $step ) {
+			$pixel = labm_core_club_logo_pixel( $image, $x, $y );
+			$is_background = $transparent_background
+				? $pixel['alpha'] >= 120
+				: labm_core_club_logo_colors_match( $background, $pixel );
+			if ( $is_background ) {
+				continue;
+			}
+			$left   = min( $left, $x );
+			$top    = min( $top, $y );
+			$right  = max( $right, $x );
+			$bottom = max( $bottom, $y );
+		}
+	}
+	if ( $right < $left || $bottom < $top ) {
+		return array( 0, 0, $width, $height, $transparent_background );
+	}
+	return array( $left, $top, $right - $left + 1, $bottom - $top + 1, $transparent_background );
+}
+
+/**
+ * Crea el archivo PNG cuadrado y normalizado de un logo de club.
+ *
+ * @param int $source_id ID del adjunto original.
+ * @param int $club_id ID del club.
+ * @return int|WP_Error ID del nuevo adjunto o error.
+ */
+function labm_core_create_club_logo_variant( $source_id, $club_id ) {
+	$source_file = get_attached_file( $source_id );
+	if ( ! is_string( $source_file ) || '' === $source_file || ! is_readable( $source_file ) || ! function_exists( 'imagecreatefromstring' ) ) {
+		return new WP_Error( 'labm_club_logo_unavailable', __( 'No se pudo leer el logo del club.', 'labm-core' ) );
+	}
+	$source_data = file_get_contents( $source_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- El origen es un archivo local de uploads.
+	$source      = false === $source_data ? false : imagecreatefromstring( $source_data );
+	if ( ! $source ) {
+		return new WP_Error( 'labm_club_logo_unsupported', __( 'El formato del logo del club no puede normalizarse.', 'labm-core' ) );
+	}
+
+	$source_width  = imagesx( $source );
+	$source_height = imagesy( $source );
+	$bounds       = labm_core_club_logo_content_bounds( $source, $source_width, $source_height );
+	$left         = $bounds[0];
+	$top          = $bounds[1];
+	$content_width  = $bounds[2];
+	$content_height = $bounds[3];
+	$transparent  = $bounds[4];
+	$canvas       = imagecreatetruecolor( LABM_CORE_CLUB_LOGO_SIZE, LABM_CORE_CLUB_LOGO_SIZE );
+	if ( ! $canvas ) {
+		imagedestroy( $source );
+		return new WP_Error( 'labm_club_logo_canvas', __( 'No se pudo crear el lienzo del logo.', 'labm-core' ) );
+	}
+	imagealphablending( $canvas, false );
+	imagesavealpha( $canvas, true );
+	$background = $transparent
+		? imagecolorallocatealpha( $canvas, 255, 255, 255, 127 )
+		: imagecolorallocate( $canvas, 255, 255, 255 );
+	imagefilledrectangle( $canvas, 0, 0, LABM_CORE_CLUB_LOGO_SIZE - 1, LABM_CORE_CLUB_LOGO_SIZE - 1, $background );
+
+	$available = LABM_CORE_CLUB_LOGO_SIZE - ( 2 * LABM_CORE_CLUB_LOGO_PADDING );
+	$scale     = min( $available / $content_width, $available / $content_height );
+	$target_width  = max( 1, (int) round( $content_width * $scale ) );
+	$target_height = max( 1, (int) round( $content_height * $scale ) );
+	$target_left   = (int) round( ( LABM_CORE_CLUB_LOGO_SIZE - $target_width ) / 2 );
+	$target_top    = (int) round( ( LABM_CORE_CLUB_LOGO_SIZE - $target_height ) / 2 );
+	imagecopyresampled( $canvas, $source, $target_left, $target_top, $left, $top, $target_width, $target_height, $content_width, $content_height );
+
+	$upload = wp_upload_dir();
+	if ( ! empty( $upload['error'] ) || ! wp_mkdir_p( $upload['path'] ) ) {
+		imagedestroy( $source );
+		imagedestroy( $canvas );
+		return new WP_Error( 'labm_club_logo_upload_dir', __( 'No se pudo preparar el almacenamiento del logo.', 'labm-core' ) );
+	}
+	$base_name = sanitize_title( get_the_title( $club_id ) );
+	if ( '' === $base_name ) {
+		$base_name = 'club-' . $club_id;
+	}
+	$filename  = wp_unique_filename( $upload['path'], $base_name . '-logo-1000x1000.png' );
+	$file      = trailingslashit( $upload['path'] ) . $filename;
+	$saved     = imagepng( $canvas, $file, 6 );
+	imagedestroy( $source );
+	imagedestroy( $canvas );
+	if ( ! $saved || ! is_readable( $file ) ) {
+		if ( is_file( $file ) ) {
+			wp_delete_file( $file );
+		}
+		return new WP_Error( 'labm_club_logo_save', __( 'No se pudo guardar el logo normalizado.', 'labm-core' ) );
+	}
+
+	if ( ! function_exists( 'wp_insert_attachment' ) || ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$attachment_id = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'image/png',
+			/* translators: %s: club title. */
+			'post_title'     => sprintf( __( '%s — logo normalizado', 'labm-core' ), get_the_title( $club_id ) ),
+			'post_status'    => 'inherit',
+			'post_parent'    => $club_id,
+		),
+		$file,
+		$club_id,
+		true
+	);
+	if ( is_wp_error( $attachment_id ) ) {
+		wp_delete_file( $file );
+		return $attachment_id;
+	}
+	$metadata = wp_generate_attachment_metadata( $attachment_id, $file );
+	if ( is_array( $metadata ) ) {
+		wp_update_attachment_metadata( $attachment_id, $metadata );
+	}
+	return (int) $attachment_id;
+}
+
+/**
+ * Elimina la variante normalizada asociada a un club.
+ *
+ * @param int $club_id ID del club.
+ * @return void
+ */
+function labm_core_delete_club_logo_variant( $club_id ) {
+	$variant_id = absint( get_post_meta( $club_id, LABM_CORE_CLUB_LOGO_VARIANT_META, true ) );
+	if ( $variant_id > 0 && 'attachment' === get_post_type( $variant_id ) ) {
+		wp_delete_attachment( $variant_id, true );
+	}
+	delete_post_meta( $club_id, LABM_CORE_CLUB_LOGO_SOURCE_META );
+	delete_post_meta( $club_id, LABM_CORE_CLUB_LOGO_VARIANT_META );
+}
+
+/**
+ * Sincroniza el logo normalizado de un club al guardar su contenido.
+ *
+ * @param int     $post_id ID del club.
+ * @param WP_Post $post Objeto del club.
+ * @return void
+ */
+function labm_core_sync_club_logo( $post_id, $post ) {
+	if ( ! $post instanceof WP_Post || 'labm_club' !== $post->post_type || wp_is_post_revision( $post_id ) ) {
+		return;
+	}
+	$source_id  = absint( get_post_thumbnail_id( $post_id ) );
+	$variant_id = absint( get_post_meta( $post_id, LABM_CORE_CLUB_LOGO_VARIANT_META, true ) );
+	$stored_source_id = absint( get_post_meta( $post_id, LABM_CORE_CLUB_LOGO_SOURCE_META, true ) );
+	if ( ! $source_id || ! wp_attachment_is_image( $source_id ) ) {
+		if ( $variant_id ) {
+			labm_core_delete_club_logo_variant( $post_id );
+		}
+		return;
+	}
+	if ( $source_id === $stored_source_id && $variant_id && wp_attachment_is_image( $variant_id ) && get_attached_file( $variant_id ) ) {
+		return;
+	}
+	$new_variant_id = labm_core_create_club_logo_variant( $source_id, $post_id );
+	if ( is_wp_error( $new_variant_id ) ) {
+		return;
+	}
+	if ( $variant_id && $variant_id !== $new_variant_id ) {
+		wp_delete_attachment( $variant_id, true );
+	}
+	update_post_meta( $post_id, LABM_CORE_CLUB_LOGO_SOURCE_META, $source_id );
+	update_post_meta( $post_id, LABM_CORE_CLUB_LOGO_VARIANT_META, $new_variant_id );
+}
+add_action( 'save_post_labm_club', 'labm_core_sync_club_logo', 20, 2 );
+
+/**
+ * Normaliza los logos de todos los clubes existentes.
+ *
+ * @return int Numero de logos procesados.
+ */
+function labm_core_normalize_existing_club_logos() {
+	$clubs = get_posts(
+		array(
+			'post_type'      => 'labm_club',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'all',
+		)
+	);
+	$processed = 0;
+	foreach ( $clubs as $club ) {
+		$before = absint( get_post_meta( $club->ID, LABM_CORE_CLUB_LOGO_VARIANT_META, true ) );
+		labm_core_sync_club_logo( $club->ID, $club );
+		$after = absint( get_post_meta( $club->ID, LABM_CORE_CLUB_LOGO_VARIANT_META, true ) );
+		if ( $after && $after !== $before ) {
+			++$processed;
+		}
+	}
+	return $processed;
+}
+
+/**
+ * Limpia la variante interna cuando se elimina un club.
+ *
+ * @param int $post_id ID del contenido eliminado.
+ * @return void
+ */
+function labm_core_cleanup_club_logo_on_delete( $post_id ) {
+	if ( 'labm_club' === get_post_type( $post_id ) ) {
+		labm_core_delete_club_logo_variant( $post_id );
+	}
+}
+add_action( 'before_delete_post', 'labm_core_cleanup_club_logo_on_delete' );
+
+/** Sincroniza el logo cuando cambia la imagen destacada fuera del guardado del club. */
+function labm_core_sync_club_logo_after_thumbnail_change( $meta_id, $post_id, $meta_key ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundInExtendedClassAfterLastUsed
+	if ( '_thumbnail_id' !== $meta_key || 'labm_club' !== get_post_type( $post_id ) ) {
+		return;
+	}
+	$post = get_post( $post_id );
+	if ( $post instanceof WP_Post ) {
+		labm_core_sync_club_logo( $post_id, $post );
+	}
+}
+add_action( 'added_post_meta', 'labm_core_sync_club_logo_after_thumbnail_change', 20, 3 );
+add_action( 'updated_post_meta', 'labm_core_sync_club_logo_after_thumbnail_change', 20, 3 );
 
 /**
  * Impide que usuarios sin gobierno alteren el vocabulario de documentos.
